@@ -673,11 +673,6 @@ def main():
         avg_mce, std_mce = mean_and_std("mce")
         avg_accept, std_accept = mean_and_std("accept_rate")
         avg_reject, std_reject = mean_and_std("reject_rate")
-        avg_m_conf, std_m_conf = mean_and_std("mean_conf")
-        avg_ece, std_ece = mean_and_std("ece")
-        avg_mce, std_mce = mean_and_std("mce")
-        avg_accept, std_accept = mean_and_std("accept_rate")
-        avg_reject, std_reject = mean_and_std("reject_rate")
         avg_auroc = np.mean([m["auroc"] for m in metrics_list if not np.isnan(m["auroc"])]) if any([not np.isnan(m["auroc"]) for m in metrics_list]) else None
         avg_unscaled_ece, std_unscaled_ece = mean_and_std("unscaled_ece")
         avg_unscaled_mce, std_unscaled_mce = mean_and_std("unscaled_mce")
