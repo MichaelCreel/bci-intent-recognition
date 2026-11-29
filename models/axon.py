@@ -357,12 +357,14 @@ class AXON_Model(nn.Module):
 
         with torch.no_grad():
             logits = self.model(x)
+            unscaled_logits = logits.clone()
 
             if self.scaler is not None:
                 logits = self.scaler(logits)
 
             probs = torch.softmax(logits, dim = 1)
-        return float(probs[0, 1].item())
+            unscaled_probs = torch.softmax(unscaled_logits, dim = 1)
+        return float(probs[0, 1].item()), float(unscaled_probs[0, 1].item())
 
     # Save the model and scaler
     # Save the model and scaler

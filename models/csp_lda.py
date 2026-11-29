@@ -73,13 +73,15 @@ class CSP_LDA_Model:
 
         # Apply Temperature Scaling
         logits_t = torch.tensor(logits, dtype = torch.float32)
+        unscaled_logits_t = logits_t.clone()
         if self.scaler is not None:
             logits_t = self.scaler(logits_t)
 
         # Softmax
         probs = torch.softmax(logits_t, dim = 1)
+        unscaled_probs = torch.softmax(unscaled_logits_t, dim = 1)
 
-        return float(probs[0, 1].item())
+        return float(probs[0, 1].item()), float(unscaled_probs[0, 1].item())
 
     # Save the model and scaler
     def save(self, path):

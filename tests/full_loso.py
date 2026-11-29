@@ -53,12 +53,14 @@ def build_epochs_for_subject(subject_id):
 
 def collect_probs_and_labels(model, epochs_test, y_test):
     probs, labels = [], []
+    unscaled_probs = []
     for i in range(len(epochs_test)):
         epoch_data = epochs_test.get_data()[i]
-        prob_right = model.predict_proba(epoch_data)
+        prob_right, unscaled_prob_right = model.predict_proba(epoch_data)
         probs.append(prob_right)
+        unscaled_probs.append(unscaled_prob_right)
         labels.append(y_test[i])
-    return np.array(probs), np.array(labels)
+    return np.array(probs), np.array(labels), np.array(unscaled_probs)
 
 def compute_ece(probs, labels, n_bins = 10):
     probs = np.asarray(probs)
@@ -441,8 +443,11 @@ def main():
     os.makedirs(eval_dir, exist_ok=True)
     previous_dir = os.path.join(eval_dir, "previous")
     os.makedirs(previous_dir, exist_ok=True)
-    moved_files = 0
+    moved_figures = 0
+    data_save_folder = os.path.join(PROJECT_ROOT, "data", "full_loso")
+    data_save_path = os.path.join(data_save_folder, "results.json")
 
+    # Move figure files from figs/eval to figs/eval/previous
     for file in os.listdir(eval_dir):
         src = os.path.join(eval_dir, file)
 
@@ -454,10 +459,10 @@ def main():
             if os.path.exists(dst):
                 os.remove(dst)
             shutil.move(src, dst)
-            moved_files += 1
+            moved_figures += 1
 
-    if moved_files > 0:
-        print(f"Moved {moved_files} files from figs/eval to figs/eval/previous.")
+    if moved_figures > 0:
+        print(f"Moved {moved_figures} files from figs/eval to figs/eval/previous.")
     
     subjects = list(range(1, 10))
     model_names = ["CSP + LDA", "EEGNet", "BIOT", "BIOT (RS)", "BIOT (Pre-Trained, RS)", "AXON"]
@@ -485,14 +490,29 @@ def main():
             return val
         return obj
 
-    data_save_folder = os.path.join(PROJECT_ROOT, "data", "full_loso")
-    data_save_path = os.path.join(data_save_folder, "results.json")
-
     # Threshold for accepted predictions (confidence greater than threshold)
     threshold = 0.75
 
     # Run full evaluation if not recreating graphs
     if "--recreate-graphs" not in sys.argv:
+        # Move result files from data/full_loso to data/full_loso/previous
+        os.makedirs(os.path.join(data_save_folder, "previous"), exist_ok=True)
+        moved_results = 0
+        for file in os.listdir(data_save_folder):
+            src = os.path.join(data_save_folder, file)
+
+            if src == os.path.join(data_save_folder, "previous"):
+                continue
+
+            if os.path.isfile(src):
+                dst = os.path.join(data_save_folder, "previous", file)
+                if os.path.exists(dst):
+                    os.remove(dst)
+                shutil.move(src, dst)
+                moved_results += 1
+        if moved_results > 0:
+            print(f"Moved {moved_results} result files from data/full_loso to data/full_loso/previous.")
+
         for test_subj in subjects:
             print(f"\nRunning Test Subject {test_subj}")
             training_subjects = [s for s in subjects if s != test_subj]
@@ -549,7 +569,7 @@ def main():
                 ]:
                 print(f"Evaluating model {name}...")
 
-                probs, labels = collect_probs_and_labels(model, epochs_test, y_test)
+                probs, labels, unscaled_probs = collect_probs_and_labels(model, epochs_test, y_test)
                 
                 # Save raw data for pooled figures
                 pooled_results[name]["probs"].extend(probs)
@@ -570,6 +590,8 @@ def main():
                     auroc = ras(labels, probs)
                 else:
                     auroc = np.nan
+                unscaled_ece = compute_ece(unscaled_probs, labels)
+                unscaled_mce = compute_mce(unscaled_probs, labels)
 
                 accepted = confidences >= threshold
                 accept_rate = float(np.mean(accepted))
@@ -585,7 +607,9 @@ def main():
                     "accept_rate": accept_rate,
                     "reject_rate": reject_rate,
                     "acc_above": acc_above,
-                    "auroc": auroc
+                    "auroc": auroc,
+                    "unscaled_ece": unscaled_ece,
+                    "unscaled_mce": unscaled_mce
                 })
 
         # Save the results to Full LOSO data
@@ -655,6 +679,8 @@ def main():
         avg_accept, std_accept = mean_and_std("accept_rate")
         avg_reject, std_reject = mean_and_std("reject_rate")
         avg_auroc = np.mean([m["auroc"] for m in metrics_list if not np.isnan(m["auroc"])]) if any([not np.isnan(m["auroc"]) for m in metrics_list]) else None
+        avg_unscaled_ece, std_unscaled_ece = mean_and_std("unscaled_ece")
+        avg_unscaled_mce, std_unscaled_mce = mean_and_std("unscaled_mce")
         
         acc_above_vals = [m["acc_above"] for m in metrics_list if not np.isnan(m["acc_above"])]
         avg_acc_above = np.mean(acc_above_vals) if len(acc_above_vals) > 0 else None
@@ -684,6 +710,8 @@ def main():
         print(f"Reject Rate: {create_metric_string(avg_reject, std_reject)}")
         print(f"Empirical Coverage: {emp_cov:.4f}" if emp_cov is not None else "N/A")
         print(f"Average Set Size: {avg_size:.4f}" if avg_size is not None else "N/A")
+        print(f"Unscaled ECE: {create_metric_string(avg_unscaled_ece, std_unscaled_ece)}")
+        print(f"Unscaled MCE: {create_metric_string(avg_unscaled_mce, std_unscaled_mce)}")
         if avg_auroc is None:
             print("AUROC: N/A (No valid AUROC across subjects)")
         else:
@@ -707,7 +735,9 @@ def main():
             rf"{create_metric_string(avg_reject, std_reject)}", # Reject rate is lost coverage from threshold
             f"{emp_cov:.4f}" if emp_cov is not None else "N/A",
             f"{avg_size:.4f}" if avg_size is not None else "N/A",
-            f"{avg_auroc:.4f}" if avg_auroc is not None else "N/A"
+            f"{avg_auroc:.4f}" if avg_auroc is not None else "N/A",
+            rf"{create_metric_string(avg_unscaled_ece, std_unscaled_ece)}",
+            rf"{create_metric_string(avg_unscaled_mce, std_unscaled_mce)}"
         ]
         table_data.append(row)
 
