@@ -661,10 +661,13 @@ def main():
         all_labels = np.array(pooled_results[name]["labels"])
 
         def mean_and_std(query):
+            if query not in metrics_list[0]:
+                return None, None
             values = [m[query] for m in metrics_list]
             if len(values) == 0:
                 return None, None
-            return float(np.mean(values)), float(np.std(values))
+            values_filtered = [v for v in values if not np.isnan(v)]
+            return float(np.mean(values_filtered)), float(np.std(values_filtered))
         
         avg_acc, std_acc = mean_and_std("accuracy")
         avg_m_conf, std_m_conf = mean_and_std("mean_conf")
@@ -677,8 +680,7 @@ def main():
         avg_unscaled_ece, std_unscaled_ece = mean_and_std("unscaled_ece")
         avg_unscaled_mce, std_unscaled_mce = mean_and_std("unscaled_mce")
         
-        acc_above_vals = [m["acc_above"] for m in metrics_list if not np.isnan(m["acc_above"])]
-        avg_acc_above = np.mean(acc_above_vals) if len(acc_above_vals) > 0 else None
+        avg_acc_above, std_acc_above = mean_and_std("acc_above")
         emp_cov, avg_size = compute_split_conformal(all_probs, all_labels, alpha=conformal_alpha)
 
         def create_metric_string(avg, std):
@@ -698,24 +700,15 @@ def main():
         print(f"Mean Confidence: {create_metric_string(avg_m_conf, std_m_conf)}")
         print(f"Std Confidence: {create_metric_string(avg_s_conf, std_s_conf)}")
         print(f"Expected Calibration Error (ECE): {create_metric_string(avg_ece, std_ece)}")
-        print(f"Expected Calibration Error (ECE): {create_metric_string(avg_ece, std_ece)}")
         print(f"Maximum Calibration Error (MCE): {create_metric_string(avg_mce, std_mce)}")
-        print(f"Safety Threshold: {threshold:.2f}")
+        print(f"AUROC: {avg_auroc:.4f}" if avg_auroc is not None else "N/A")
+        print(f"Accuracy Above Threshold: {create_metric_string(avg_acc_above, std_acc_above)}")
         print(f"Acceptance Rate: {create_metric_string(avg_accept, std_accept)}")
         print(f"Reject Rate: {create_metric_string(avg_reject, std_reject)}")
         print(f"Empirical Coverage: {emp_cov:.4f}" if emp_cov is not None else "N/A")
         print(f"Average Set Size: {avg_size:.4f}" if avg_size is not None else "N/A")
         print(f"Unscaled ECE: {create_metric_string(avg_unscaled_ece, std_unscaled_ece)}")
         print(f"Unscaled MCE: {create_metric_string(avg_unscaled_mce, std_unscaled_mce)}")
-        if avg_auroc is None:
-            print("AUROC: N/A (No valid AUROC across subjects)")
-        else:
-            print(f"AUROC: {avg_auroc:.4f}")
-
-        if avg_acc_above is None:
-            print("Accuracy Above Threshold: N/A (No accepted predictions across subjects)")
-        else:
-            print(f"Accuracy Above Threshold: {avg_acc_above:.4f}")
         print()
 
         row = [
@@ -725,19 +718,21 @@ def main():
             rf"{create_metric_string(avg_s_conf, std_s_conf)}",
             rf"{create_metric_string(avg_ece, std_ece)}",
             rf"{create_metric_string(avg_mce, std_mce)}",
-            f"{avg_acc_above:.4f}" if avg_acc_above is not None else "N/A",
+            f"{avg_auroc:.4f}" if avg_auroc is not None else "N/A",
+            rf"{create_metric_string(avg_acc_above, std_acc_above)}",
             rf"{create_metric_string(avg_accept, std_accept)}", # Acceptance rate is threshold coverage
             rf"{create_metric_string(avg_reject, std_reject)}", # Reject rate is lost coverage from threshold
             f"{emp_cov:.4f}" if emp_cov is not None else "N/A",
             f"{avg_size:.4f}" if avg_size is not None else "N/A",
-            f"{avg_auroc:.4f}" if avg_auroc is not None else "N/A",
             rf"{create_metric_string(avg_unscaled_ece, std_unscaled_ece)}",
             rf"{create_metric_string(avg_unscaled_mce, std_unscaled_mce)}"
         ]
         table_data.append(row)
 
     headers = [
-        "Model", "Accuracy", "Mean Conf.", "Std. Conf.", "ECE", "MCE", f"Acc. Abv. {threshold:.2f}", "Thres. Cov.", "Reject Rate", "Empirical Cov.", "Set Size", "AUROC"
+        "Model", "Accuracy", "Mean Conf.", "Std. Conf.", "ECE", "MCE", "AUROC",
+        f"Acc. Abv. {threshold:.2f}", "Thres. Cov.", "Reject Rate", "Empirical Cov.", "Set Size",
+        "Unscaled ECE", "Unscaled MCE"
     ]
     metrics_table(headers = headers, table_data = table_data, eval_dir = eval_dir)
 

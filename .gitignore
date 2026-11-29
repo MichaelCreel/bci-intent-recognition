@@ -18,3 +18,4 @@ models/training_metrics/
 sync.sh
 sync_run.sh
 output.log
+data/full_loso/previous/
