@@ -249,7 +249,7 @@ class EEGNet_Model(nn.Module):
             plt.close()
 
     # Predict probabilities for given data
-    def predict_proba(self, epoch_data):
+    def predict_proba(self, epoch_data, return_unscaled = False):
         self.model.eval()
         x = self._normalize(epoch_data)
         x = torch.tensor(x, dtype=torch.float32).unsqueeze(0).to(self.device)
@@ -265,7 +265,9 @@ class EEGNet_Model(nn.Module):
             # Softmax
             probs = torch.softmax(logits, dim = 1)
             unscaled_probs = torch.softmax(unscaled_logits, dim = 1)
-        return float(probs[0, 1].item()), float(unscaled_probs[0, 1].item())
+        if return_unscaled:
+            return float(probs[0, 1].item()), float(unscaled_probs[0, 1].item())
+        return float(probs[0, 1].item())
 
     # Save the model and scaler
     def save(self, path):

@@ -56,7 +56,7 @@ def collect_probs_and_labels(model, epochs_test, y_test):
     unscaled_probs = []
     for i in range(len(epochs_test)):
         epoch_data = epochs_test.get_data()[i]
-        prob_right, unscaled_prob_right = model.predict_proba(epoch_data)
+        prob_right, unscaled_prob_right = model.predict_proba(epoch_data, return_unscaled=True)
         probs.append(prob_right)
         unscaled_probs.append(unscaled_prob_right)
         labels.append(y_test[i])

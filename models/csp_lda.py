@@ -60,7 +60,7 @@ class CSP_LDA_Model:
         self.scaler.fit(logits_t, labels_t)
 
     # Predict probabilities for given data
-    def predict_proba(self, epoch_data):
+    def predict_proba(self, epoch_data, return_unscaled = False):
         X = self._normalize(epoch_data)
         X = X[np.newaxis, :, :]
 
@@ -81,7 +81,9 @@ class CSP_LDA_Model:
         probs = torch.softmax(logits_t, dim = 1)
         unscaled_probs = torch.softmax(unscaled_logits_t, dim = 1)
 
-        return float(probs[0, 1].item()), float(unscaled_probs[0, 1].item())
+        if return_unscaled:
+            return float(probs[0, 1].item()), float(unscaled_probs[0, 1].item())
+        return float(probs[0, 1].item())
 
     # Save the model and scaler
     def save(self, path):
