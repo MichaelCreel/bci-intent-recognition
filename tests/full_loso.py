@@ -213,7 +213,7 @@ def symmetric_accuracy_diagram(probs, labels, eval_dir, n_bins = 10, title = "Sy
 
     plt.xticks(
         ticks = [0.0, 0.25, 0.5, 0.75, 1.0],
-        labels = ["1.0", "0.5", "0.0", "0.5", "1.0"] # Change to 1.0 to 0 to 1.0
+        labels = ["1.0", "0.75", "0.5", "0.75", "1.0"]
     )
 
     plt.xlabel(r"$\leftarrow$ Left Hand | Right Hand $\rightarrow$" + "\nPredicted Probability Per Hand")
@@ -253,7 +253,6 @@ def confidence_calibration_diagram(probs, labels, eval_dir, n_bins = 10, title =
 
     plt.xticks(
         ticks = [0.5, 0.75, 1.0],
-        labels = ["0.0", "0.5", "1.0"] # Change to 1.0 to 0 to 1.0
     )
 
     plt.xlabel("Confidence Max")
@@ -277,7 +276,7 @@ def confidence_histograms(probs, labels, eval_dir, title_prefix = "Model", color
     plt.hist(probs, bins = 20, label = "All Predictions", color = color)
     plt.xticks(
         ticks = [0.0, 0.25, 0.5, 0.75, 1.0],
-        labels = ["1.0", "0.5", "0.0", "0.5", "1.0"] # Change to 1.0 to 0 to 1.0
+        labels = ["1.0", "0.75", "0.5", "0.75", "1.0"]
     )
 
     plt.xlabel(r"$\leftarrow$ Left Hand | Right Hand $\rightarrow$" + "\nConfidence Per Hand")
@@ -293,7 +292,7 @@ def confidence_histograms(probs, labels, eval_dir, title_prefix = "Model", color
     plt.hist(wrong, bins = 20, color = color, label = "Wrong Predictions")
     plt.xticks(
         ticks = [0.0, 0.25, 0.5, 0.75, 1.0],
-        labels = ["1.0", "0.5", "0.0", "0.5", "1.0"] # Change to 1.0 to 0 to 1.0
+        labels = ["1.0", "0.75", "0.5", "0.75", "1.0"]
     )
 
     plt.xlabel(r"$\leftarrow$ Left Hand | Right Hand $\rightarrow$" + "\nConfidence Per Hand")
@@ -352,7 +351,7 @@ def confidence_histograms(probs, labels, eval_dir, title_prefix = "Model", color
 
     plt.xticks(
         ticks = [0.0, 0.25, 0.5, 0.75, 1.0],
-        labels = ["1.0", "0.5", "0.0", "0.5", "1.0"]
+        labels = ["1.0", "0.75", "0.5", "0.75", "1.0"]
     )
 
     plt.xlabel(r"$\leftarrow$ Left Hand | Right Hand $\rightarrow$" + "\nConfidence Per Hand")
@@ -392,7 +391,7 @@ def confidence_histograms(probs, labels, eval_dir, title_prefix = "Model", color
 
     plt.xticks(
         ticks = [0.0, 0.25, 0.5, 0.75, 1.0],
-        labels = ["1.0", "0.5", "0.0", "0.5", "1.0"]
+        labels = ["1.0", "0.75", "0.5", "0.75", "1.0"]
     )
     plt.xlabel(r"$\leftarrow$ Left Hand | Right Hand $\rightarrow$" + "\nConfidence Per Hand")
     plt.ylabel("Accuracy")
