@@ -25,7 +25,8 @@ class AXON_Model(nn.Module):
     # - best_eval: how the best state of the model is decided during training; "loss", "accuracy", "auroc", "ece"
     # - resample: whether to resample training and input data to the proper frequency for BIOT
     # - display_resample: whether to display a plot of the first channel before and after resampling
-    def __init__(self, ch_names = None, n_chans = 22, n_times = 256, n_classes = 2, device = None, frequency = 250, version = "None", best_eval = "loss", resample = False, display_resample = False):
+    # - print_layers: whether to print the layers of the model and whether they are trainable
+    def __init__(self, ch_names = None, n_chans = 22, n_times = 256, n_classes = 2, device = None, frequency = 250, version = "None", best_eval = "loss", resample = False, display_resample = False, print_layers = False):
         np.random.seed(50)
         torch.manual_seed(50)
         super().__init__()
@@ -34,6 +35,7 @@ class AXON_Model(nn.Module):
         self.best_eval = best_eval.lower()
         self.resample = resample
         self.display_resample = display_resample
+        self.print_layers = print_layers
 
         # Save original data information
         self.orig_freq = frequency
@@ -169,9 +171,13 @@ class AXON_Model(nn.Module):
         X = np.array([self._resample_epoch(x) for x in X])
 
         if self.pretrained:
-            for name, param in self.model.named_parameters():
-                if "final_layer" not in name:
+            for _name, param in self.model.named_parameters():
+                if "final_layer" not in _name:
                     param.requires_grad = False
+
+        if self.print_layers:
+            for _name, param in self.model.named_parameters():
+                print(f"{_name}: {param.requires_grad}")
 
         X_train, X_val, y_train, y_val = train_test_split(
             X, y, test_size = 0.2, stratify = y
@@ -192,7 +198,8 @@ class AXON_Model(nn.Module):
         train_loader = DataLoader(train_data, batch_size=batch_size, shuffle=True)
         val_loader = DataLoader(val_data, batch_size=batch_size)
 
-        optimizer = torch.optim.Adam(self.model.parameters(), lr=lr)
+        optimized_parameters = [p for p in self.model.parameters() if p.requires_grad]
+        optimizer = torch.optim.Adam(optimized_parameters, lr=lr)
         criterion = nn.CrossEntropyLoss()
 
         if self.best_eval in ["loss", "ece"]:
