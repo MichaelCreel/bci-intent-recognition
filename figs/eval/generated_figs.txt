@@ -34,6 +34,10 @@ AXON_Confidence_Histogram.png
 AXON_Wrong_Predictions_Confidence_Histogram.png
 AXON_Confidence_and_Error_Distribution.png
 AXON_Accuracy_per_Bin.png
+Combined_Confidence_Calibration.png
+Fixed_Confidence_Calibration.png
+BIOT_Models_Confidence_Calibration.png
+Other_Models_Confidence_Calibration.png
 Risk_Coverage_Curve.png
 Metrics_Table.png
 Main_Metrics_Table.png

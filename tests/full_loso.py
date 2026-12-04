@@ -267,6 +267,82 @@ def confidence_calibration_diagram(probs, labels, eval_dir, n_bins = 10, title =
     figures.append(file_name)
     plt.close()
 
+# Plots each models' confidence calibration diagrams on one figure using equal-count binning
+def combined_confidence_calibration_diagram(probs_list, labels_list, models_list, colors_list, eval_dir, n_bins = 10, title = "Combined Confidence Calibration"):
+    plt.figure(figsize=(7, 5))
+    plt.plot([0.5, 1.0], [0.5, 1.0], color = "gray", label = "Perfect Calibration")
+
+    for probs, labels, model, color in zip(probs_list, labels_list, models_list, colors_list):
+        confidences = np.maximum(probs, 1 - probs)
+        preds = (probs > 0.5).astype(int)
+
+        # Create equal-count bins
+        sorted_indices = np.argsort(confidences)
+        bin_size = len(sorted_indices) // n_bins
+        bin_confs = []
+        bin_accs = []
+        bin_counts = []
+
+        for i in range(n_bins):
+            start = i * bin_size
+            end = start + bin_size if i < n_bins - 1 else len(sorted_indices)
+            idx = sorted_indices[start:end]
+            bin_confs.append(np.mean(confidences[idx]))
+            bin_accs.append(np.mean(labels[idx] == preds[idx]))
+            bin_counts.append(len(idx))
+
+        plt.plot(bin_confs, bin_accs, marker = "o", label = model, color = color, lw = 2)
+
+    plt.xlabel("Confidence Max")
+    plt.ylabel("Accuracy")
+    plt.title(title)
+    plt.legend()
+    plt.grid(True)
+
+    title_safe = title.replace(" ", "_")
+    file_name = f"{title_safe}.png"
+    plt.savefig(os.path.join(eval_dir, file_name), bbox_inches="tight")
+    figures.append(file_name)
+    plt.close()
+
+# Plots each models' confidence calibration diagrams on one figure using a set bin size
+def combined_confidence_calibration_diagram_fixed(probs_list, labels_list, models_list, colors_list, eval_dir, n_bins = 10, title = "Fixed Confidence Calibration"):
+    plt.figure(figsize=(7, 5))
+    plt.plot([0.5, 1.0], [0.5, 1.0], color = "gray", label = "Perfect Calibration")
+
+    for probs, labels, model, color in zip(probs_list, labels_list, models_list, colors_list):
+        confidences = np.maximum(probs, 1 - probs)
+        preds = (probs > 0.5).astype(int)
+
+        # Create equal-width bins
+        bin_edges = np.linspace(0.5, 1.0, n_bins + 1)
+        bin_confs = []
+        bin_accs = []
+        bin_counts = []
+
+        for i in range(n_bins):
+            in_bin = (confidences >= bin_edges[i]) & (confidences < bin_edges[i+1])
+            if i == n_bins - 1:
+                in_bin = (confidences >= bin_edges[i]) & (confidences <= bin_edges[i+1])
+            idx = np.where(in_bin)[0]
+            bin_confs.append(np.mean(confidences[idx]))
+            bin_accs.append(np.mean(labels[idx] == preds[idx]))
+            bin_counts.append(len(idx))
+
+        plt.plot(bin_confs, bin_accs, marker = "o", label = model, color = color, lw = 2)
+
+    plt.xlabel("Confidence Max")
+    plt.ylabel("Accuracy")
+    plt.title(title)
+    plt.legend()
+    plt.grid(True)
+
+    title_safe = title.replace(" ", "_")
+    file_name = f"{title_safe}.png"
+    plt.savefig(os.path.join(eval_dir, file_name), bbox_inches="tight")
+    figures.append(file_name)
+    plt.close()
+
 def confidence_histograms(probs, labels, eval_dir, title_prefix = "Model", color = "gray"):
     preds = (probs > 0.5).astype(int)
     wrong = probs[labels != preds]
@@ -640,12 +716,42 @@ def main():
 
 
     # Generate pooled diagrams using full-dataset distribution
+    probs_list = []
+    labels_list = []
+
+    biot_probs_list = []
+    biot_labels_list = []
+    non_biot_probs_list = []
+    non_biot_labels_list = []
+
     for i, name in enumerate(model_names):
         all_probs = np.array(pooled_results[name]["probs"])
         all_labels = np.array(pooled_results[name]["labels"])
+        probs_list.append(all_probs)
+        labels_list.append(all_labels)
+        if "biot" in name.lower():
+            biot_probs_list.append(all_probs)
+            biot_labels_list.append(all_labels)
+        else:
+            non_biot_probs_list.append(all_probs)
+            non_biot_labels_list.append(all_labels)
         symmetric_accuracy_diagram(all_probs, all_labels, eval_dir, n_bins=10, title=f"{name} Symmetric Accuracy Diagram", color = model_colors[i % len(model_colors)])
         confidence_calibration_diagram(all_probs, all_labels, eval_dir, n_bins=10, title=f"{name} Confidence Calibration", color = model_colors[i % len(model_colors)])
         confidence_histograms(all_probs, all_labels, eval_dir, title_prefix=name, color = model_colors[i % len(model_colors)])
+
+    combined_confidence_calibration_diagram(probs_list, labels_list, models_list = model_names, colors_list=model_colors, eval_dir = eval_dir, n_bins=10, title="Combined Confidence Calibration")
+    combined_confidence_calibration_diagram_fixed(probs_list, labels_list, models_list = model_names, colors_list=model_colors, eval_dir = eval_dir, n_bins=10, title="Fixed Confidence Calibration")
+
+    # Plot biot models only
+    biot_names_list = [name for name in model_names if "biot" in name.lower()]
+    non_biot_names_list = [name for name in model_names if "biot" not in name.lower()]
+
+    # Find BIOT colors
+    biot_colors = [model_colors[i % len(model_colors)] for i, name in enumerate(model_names) if "biot" in name.lower()]
+    non_biot_colors = [model_colors[i % len(model_colors)] for i, name in enumerate(model_names) if "biot" not in name.lower()]
+
+    combined_confidence_calibration_diagram(biot_probs_list, biot_labels_list, models_list = biot_names_list, colors_list=biot_colors, eval_dir = eval_dir, n_bins=10, title="BIOT Models Confidence Calibration")
+    combined_confidence_calibration_diagram(non_biot_probs_list, non_biot_labels_list, models_list = non_biot_names_list, colors_list=non_biot_colors, eval_dir = eval_dir, n_bins=10, title="Other Models Confidence Calibration")
 
     plot_risk_coverage(pooled_results, eval_dir, title="Risk Coverage Curve", colors=model_colors)
 
@@ -772,8 +878,7 @@ def main():
     ]
     metrics_table(headers = threshold_headers, table_data = threshold_table_data, eval_dir = eval_dir, table_name = "Threshold Metrics Table")
 
-    print("\n======================= Table Values =======================\n")
-
+    # Save table values
     with open(os.path.join(data_save_folder, "table_values.tsv"), "w") as f:
         f.write("\t".join(main_headers) + "\n")
         for row in main_table_data:
@@ -784,16 +889,6 @@ def main():
         f.write("\t".join(threshold_headers) + "\n")
         for row in threshold_table_data:
             f.write("\t".join(str(item) for item in row) + "\n")
-
-    # print("Main Metrics Table:")
-    # print("\t".join(main_headers))
-    # for row in main_table_data:
-    #     print("\t".join(str(item) for item in row))
-
-    # print("\nThreshold Metrics Table:")
-    # print("\t".join(threshold_headers))
-    # for row in threshold_table_data:
-    #     print("\t".join(str(item) for item in row))
 
     figures_path = os.path.join(eval_dir, "generated_figs.txt")
     with open(figures_path, "w") as f:
