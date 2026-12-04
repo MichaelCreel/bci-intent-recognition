@@ -36,3 +36,5 @@ AXON_Confidence_and_Error_Distribution.png
 AXON_Accuracy_per_Bin.png
 Risk_Coverage_Curve.png
 Metrics_Table.png
+Main_Metrics_Table.png
+Threshold_Metrics_Table.png

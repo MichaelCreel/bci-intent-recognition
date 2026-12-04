@@ -404,7 +404,7 @@ def confidence_histograms(probs, labels, eval_dir, title_prefix = "Model", color
     figures.append(file_name_2)
     plt.close()
 
-def metrics_table(eval_dir, headers, table_data):
+def metrics_table(eval_dir, headers, table_data, table_name = "Metrics Table"):
     for row in table_data:
         if row[0] == "BIOT (Pre-Trained, RS)":
             row[0] = "BIOT (PT)"
@@ -432,7 +432,8 @@ def metrics_table(eval_dir, headers, table_data):
             cell.set_facecolor("#ECF0F1")
 
     plt.tight_layout()
-    file_name = "Metrics_Table.png"
+    safe_name = table_name.replace(" ", "_")
+    file_name = f"{safe_name}.png"
     plt.savefig(os.path.join(eval_dir, file_name), bbox_inches="tight")
     figures.append(file_name)
     plt.close()
@@ -651,7 +652,9 @@ def main():
     print("\n==================== Evaluation Summary ====================\n")
 
     conformal_alpha = 0.1
-    table_data = []
+    table_data = [] # Store all values for table
+    main_table_data = [] # Store values for main information table
+    threshold_table_data = [] # Store values for threshold information table
 
     for name in model_names:
         metrics_list = subject_metrics[name]
@@ -728,12 +731,69 @@ def main():
         ]
         table_data.append(row)
 
+        main_row = [
+            name,
+            rf"{create_metric_string(avg_acc, std_acc)}",
+            rf"{create_metric_string(avg_m_conf, std_m_conf)}",
+            rf"{create_metric_string(avg_s_conf, std_s_conf)}",
+            rf"{create_metric_string(avg_unscaled_ece, std_unscaled_ece)}",
+            rf"{create_metric_string(avg_ece, std_ece)}",
+            rf"{create_metric_string(avg_mce, std_mce)}",
+            f"{avg_auroc:.4f}" if avg_auroc is not None else "N/A",
+        ]
+        main_table_data.append(main_row)
+
+        threshold_row = [
+            name,
+            rf"{create_metric_string(avg_acc_above, std_acc_above)}",
+            rf"{create_metric_string(avg_accept, std_accept)}",
+            rf"{create_metric_string(avg_reject, std_reject)}",
+            f"{emp_cov:.4f}" if emp_cov is not None else "N/A",
+            f"{avg_size:.4f}" if avg_size is not None else "N/A",
+        ]
+        threshold_table_data.append(threshold_row)
+
     headers = [
         "Model", "Accuracy", "Mean Conf.", "Std. Conf.", "ECE", "MCE", "AUROC",
         f"Acc. Abv. {threshold:.2f}", "Thres. Cov.", "Reject Rate", "Empirical Cov.", "Set Size",
         "Unscaled ECE", "Unscaled MCE"
     ]
     metrics_table(headers = headers, table_data = table_data, eval_dir = eval_dir)
+
+    # Table of main values
+    main_headers = [
+        "Model", "Mean Accuracy", "Mean Conf.", "St. Dev. Conf.", "Unscaled ECE", "ECE", "MCE", "AUROC"
+    ]
+    metrics_table(headers = main_headers, table_data = main_table_data, eval_dir = eval_dir, table_name = "Main Metrics Table")
+
+    # Table of threshold values
+    threshold_headers = [
+        "Model", "Acc. Abv. Thres.", "Threshold Coverage", "Reject Rate", "Empirical Coverage", "Mean Set Size"
+    ]
+    metrics_table(headers = threshold_headers, table_data = threshold_table_data, eval_dir = eval_dir, table_name = "Threshold Metrics Table")
+
+    print("\n======================= Table Values =======================\n")
+
+    with open(os.path.join(data_save_folder, "table_values.tsv"), "w") as f:
+        f.write("\t".join(main_headers) + "\n")
+        for row in main_table_data:
+            f.write("\t".join(str(item) for item in row) + "\n")
+
+        f.write("\n")
+
+        f.write("\t".join(threshold_headers) + "\n")
+        for row in threshold_table_data:
+            f.write("\t".join(str(item) for item in row) + "\n")
+
+    # print("Main Metrics Table:")
+    # print("\t".join(main_headers))
+    # for row in main_table_data:
+    #     print("\t".join(str(item) for item in row))
+
+    # print("\nThreshold Metrics Table:")
+    # print("\t".join(threshold_headers))
+    # for row in threshold_table_data:
+    #     print("\t".join(str(item) for item in row))
 
     figures_path = os.path.join(eval_dir, "generated_figs.txt")
     with open(figures_path, "w") as f:

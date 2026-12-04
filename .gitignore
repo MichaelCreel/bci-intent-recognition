@@ -19,3 +19,4 @@ sync.sh
 sync_run.sh
 output.log
 data/full_loso/previous/
+data/full_loso/table_values.tsv
