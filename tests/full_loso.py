@@ -602,7 +602,11 @@ def main():
 
         dst = os.path.join(previous_dir, file)
         if os.path.exists(dst):
-            os.remove(dst)
+            # Remove files and directories
+            if os.path.isdir(dst):
+                shutil.rmtree(dst)
+            else:
+                os.remove(dst)
         shutil.move(src, dst)
         moved_figures += 1
 
@@ -832,7 +836,7 @@ def main():
     combined_confidence_calibration_diagram(biot_probs_list, biot_labels_list, models_list = biot_names_list, colors_list=biot_colors, eval_dir = main_save_dir, n_bins=10, title="BIOT Models Confidence Calibration")
     combined_confidence_calibration_diagram(non_biot_probs_list, non_biot_labels_list, models_list = non_biot_names_list, colors_list=non_biot_colors, eval_dir = main_save_dir, n_bins=10, title="Other Models Confidence Calibration")
 
-    plot_risk_coverage(pooled_results, eval_dir, title="Risk Coverage Curve", colors=model_colors)
+    plot_risk_coverage(pooled_results, main_save_dir, title="Risk Coverage Curve", colors=model_colors)
 
     print("\n==================== Evaluation Summary ====================\n")
 
