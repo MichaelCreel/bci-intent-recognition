@@ -62,7 +62,37 @@ def collect_probs_and_labels(model, epochs_test, y_test):
         labels.append(y_test[i])
     return np.array(probs), np.array(labels), np.array(unscaled_probs)
 
+# Compute ECE with equal-count bins
 def compute_ece(probs, labels, n_bins = 10):
+    probs = np.asarray(probs)
+    labels = np.asarray(labels)
+
+    confidences = np.where(probs >= 0.5, probs, 1.0 - probs)
+    preds = (probs >= 0.5).astype(int)
+    accuracies = (preds == labels).astype(float)
+
+    # equal-count bins
+    sorted_indices = np.argsort(confidences)
+    ece = 0.0
+    n_samples = len(labels)
+
+    for i in range(n_bins):
+        start_idx = i * n_samples // n_bins
+        end_idx = (i + 1) * n_samples // n_bins
+        idx = sorted_indices[start_idx:end_idx]
+
+        if len(idx) == 0:
+            continue
+
+        bin_conf = np.mean(confidences[idx])
+        bin_acc = np.mean(accuracies[idx])
+
+        ece += (len(idx) / n_samples) * np.abs(bin_acc - bin_conf)
+
+    return float(ece)
+
+# Compute ECE with fixed-size bins
+def compute_ece_fixed(probs, labels, n_bins = 10):
     probs = np.asarray(probs)
     labels = np.asarray(labels)
 
@@ -92,7 +122,36 @@ def compute_ece(probs, labels, n_bins = 10):
 
     return float(ece)
 
+# Compute MCE with equal-count bins
 def compute_mce(probs, labels, n_bins = 10):
+    probs = np.asarray(probs)
+    labels = np.asarray(labels)
+
+    confidences = np.where(probs >= 0.5, probs, 1.0 - probs)
+    preds = (probs >= 0.5).astype(int)
+    accuracies = (preds == labels).astype(float)
+
+    sorted_indices = np.argsort(confidences)
+    errors = []
+    n_samples = len(labels)
+
+    for i in range(n_bins):
+        start_idx = i * n_samples // n_bins
+        end_idx = (i + 1) * n_samples // n_bins
+        idx = sorted_indices[start_idx:end_idx]
+
+        if len(idx) == 0:
+            continue
+
+        bin_conf = np.mean(confidences[idx])
+        bin_acc = np.mean(accuracies[idx])
+
+        errors.append(np.abs(bin_acc - bin_conf))
+
+    return float(np.max(errors)) if len(errors) > 0 else 0.0    
+
+# Compute MCE with fixed-size bins
+def compute_mce_fixed(probs, labels, n_bins = 10):
     probs = np.asarray(probs)
     labels = np.asarray(labels)
 
