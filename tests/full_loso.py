@@ -335,7 +335,7 @@ def confidence_calibration_diagram(probs, labels, eval_dir, n_bins = 10, title =
     plt.close()
 
 # Plots each models' confidence calibration diagrams on one figure using equal-count binning
-def combined_confidence_calibration_diagram(probs_list, labels_list, models_list, colors_list, eval_dir, n_bins = 10, title = "Combined Confidence Calibration"):
+def combined_confidence_calibration_diagram(probs_list, labels_list, models_list, colors_list, eval_dir, n_bins = 10, title = "Combined Confidence Calibration", bin_q_list = None):
     plt.figure(figsize=(7, 5))
     plt.plot([0.5, 1.0], [0.5, 1.0], color = "gray", label = "Perfect Calibration")
 
@@ -357,6 +357,9 @@ def combined_confidence_calibration_diagram(probs_list, labels_list, models_list
             bin_confs.append(np.mean(confidences[idx]))
             bin_accs.append(np.mean(labels[idx] == preds[idx]))
             bin_counts.append(len(idx))
+
+        if bin_q_list is not None:
+            bin_q_list.append(bin_counts)
 
         plt.plot(bin_confs, bin_accs, marker = "o", label = model, color = color, lw = 2)
 
@@ -597,12 +600,11 @@ def main():
         if src == previous_dir:
             continue
 
-        if os.path.isfile(src):
-            dst = os.path.join(previous_dir, file)
-            if os.path.exists(dst):
-                os.remove(dst)
-            shutil.move(src, dst)
-            moved_figures += 1
+        dst = os.path.join(previous_dir, file)
+        if os.path.exists(dst):
+            os.remove(dst)
+        shutil.move(src, dst)
+        moved_figures += 1
 
     if moved_figures > 0:
         print(f"Moved {moved_figures} files from figs/eval to figs/eval/previous.")
@@ -806,8 +808,18 @@ def main():
         confidence_calibration_diagram(all_probs, all_labels, eval_dir, n_bins=10, title=f"{name} Confidence Calibration", color = model_colors[i % len(model_colors)])
         confidence_histograms(all_probs, all_labels, eval_dir, title_prefix=name, color = model_colors[i % len(model_colors)])
 
-    combined_confidence_calibration_diagram(probs_list, labels_list, models_list = model_names, colors_list=model_colors, eval_dir = eval_dir, n_bins=10, title="Combined Confidence Calibration")
+    main_save_dir = os.path.join(eval_dir, "main")
+    os.makedirs(main_save_dir, exist_ok=True)
+    bin_q_list = []
+    combined_confidence_calibration_diagram(probs_list, labels_list, models_list = model_names, colors_list=model_colors, eval_dir = main_save_dir, n_bins=10, title="Combined Confidence Calibration", bin_q_list=bin_q_list)
     combined_confidence_calibration_diagram_fixed(probs_list, labels_list, models_list = model_names, colors_list=model_colors, eval_dir = eval_dir, n_bins=10, title="Fixed Confidence Calibration")
+
+    if len(bin_q_list) > 0:
+        print("Bin Sizes: ", bin_q_list)
+        print("\nAverage Bin Size: ", np.mean(bin_q_list))
+        print("Minimum Bin Size: ", np.min(bin_q_list))
+        print("Maximum Bin Size: ", np.max(bin_q_list))
+        print("Standard Deviation of Bin Sizes: ", np.std(bin_q_list))
 
     # Plot biot models only
     biot_names_list = [name for name in model_names if "biot" in name.lower()]
@@ -817,8 +829,8 @@ def main():
     biot_colors = [model_colors[i % len(model_colors)] for i, name in enumerate(model_names) if "biot" in name.lower()]
     non_biot_colors = [model_colors[i % len(model_colors)] for i, name in enumerate(model_names) if "biot" not in name.lower()]
 
-    combined_confidence_calibration_diagram(biot_probs_list, biot_labels_list, models_list = biot_names_list, colors_list=biot_colors, eval_dir = eval_dir, n_bins=10, title="BIOT Models Confidence Calibration")
-    combined_confidence_calibration_diagram(non_biot_probs_list, non_biot_labels_list, models_list = non_biot_names_list, colors_list=non_biot_colors, eval_dir = eval_dir, n_bins=10, title="Other Models Confidence Calibration")
+    combined_confidence_calibration_diagram(biot_probs_list, biot_labels_list, models_list = biot_names_list, colors_list=biot_colors, eval_dir = main_save_dir, n_bins=10, title="BIOT Models Confidence Calibration")
+    combined_confidence_calibration_diagram(non_biot_probs_list, non_biot_labels_list, models_list = non_biot_names_list, colors_list=non_biot_colors, eval_dir = main_save_dir, n_bins=10, title="Other Models Confidence Calibration")
 
     plot_risk_coverage(pooled_results, eval_dir, title="Risk Coverage Curve", colors=model_colors)
 
