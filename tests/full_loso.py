@@ -211,7 +211,15 @@ def compute_split_conformal(probs, labels, alpha = 0.1, calib_frac = 0.2, random
     covered = np.where(test_labels == 1, in_set_1, in_set_0)
     empirical_coverage = np.mean(covered)
     avg_set_size = np.mean(in_set_1.astype(int) + in_set_0.astype(int))
-    return empirical_coverage, avg_set_size
+
+    # Report coverage of single-class predictions
+    mask = in_set_0 ^ in_set_1
+    if np.any(mask):
+        single_class_cov = float(np.mean(covered[mask]))
+    else:
+        single_class_cov = np.nan
+
+    return empirical_coverage, avg_set_size, single_class_cov
 
 def plot_risk_coverage(pooled_results, eval_dir, title="Risk-Coverage Curve", colors=None):
     plt.figure(figsize=(7, 5))
@@ -848,7 +856,7 @@ def main():
         avg_unscaled_mce, std_unscaled_mce = mean_and_std("unscaled_mce")
         
         avg_acc_above, std_acc_above = mean_and_std("acc_above")
-        emp_cov, avg_size = compute_split_conformal(all_probs, all_labels, alpha=conformal_alpha)
+        emp_cov, avg_size, single_cov = compute_split_conformal(all_probs, all_labels, alpha=conformal_alpha)
 
         def create_metric_string(avg, std):
             met_str = ""
@@ -874,6 +882,7 @@ def main():
         print(f"Reject Rate: {create_metric_string(avg_reject, std_reject)}")
         print(f"Empirical Coverage: {emp_cov:.4f}" if emp_cov is not None else "N/A")
         print(f"Average Set Size: {avg_size:.4f}" if avg_size is not None else "N/A")
+        print(f"Single-Class Coverage: {single_cov:.4f}" if single_cov is not None else "N/A")
         print(f"Unscaled ECE: {create_metric_string(avg_unscaled_ece, std_unscaled_ece)}")
         print(f"Unscaled MCE: {create_metric_string(avg_unscaled_mce, std_unscaled_mce)}")
         print()
@@ -890,6 +899,7 @@ def main():
             rf"{create_metric_string(avg_accept, std_accept)}", # Acceptance rate is threshold coverage
             rf"{create_metric_string(avg_reject, std_reject)}", # Reject rate is lost coverage from threshold
             f"{emp_cov:.4f}" if emp_cov is not None else "N/A",
+            f"{single_cov:.4f}" if single_cov is not None else "N/A",
             f"{avg_size:.4f}" if avg_size is not None else "N/A",
             rf"{create_metric_string(avg_unscaled_ece, std_unscaled_ece)}",
             rf"{create_metric_string(avg_unscaled_mce, std_unscaled_mce)}"
@@ -913,14 +923,14 @@ def main():
             rf"{create_metric_string(avg_acc_above, std_acc_above)}",
             rf"{create_metric_string(avg_accept, std_accept)}",
             rf"{create_metric_string(avg_reject, std_reject)}",
-            f"{emp_cov:.4f}" if emp_cov is not None else "N/A",
+            f"{single_cov:.4f}" if single_cov is not None else "N/A",
             f"{avg_size:.4f}" if avg_size is not None else "N/A",
         ]
         threshold_table_data.append(threshold_row)
 
     headers = [
         "Model", "Accuracy", "Mean Conf.", "Std. Conf.", "ECE", "MCE", "AUROC",
-        f"Acc. Abv. {threshold:.2f}", "Thres. Cov.", "Reject Rate", "Empirical Cov.", "Set Size",
+        f"Acc. Abv. {threshold:.2f}", "Thres. Cov.", "Reject Rate", "Empirical Cov.", "Single-Class Cov.", "Set Size",
         "Unscaled ECE", "Unscaled MCE"
     ]
     metrics_table(headers = headers, table_data = table_data, eval_dir = eval_dir)
@@ -933,7 +943,7 @@ def main():
 
     # Table of threshold values
     threshold_headers = [
-        "Model", "Acc. Abv. Thres.", "Threshold Coverage", "Reject Rate", "Empirical Coverage", "Mean Set Size"
+        "Model", "Acc. Abv. Thres.", "Threshold Coverage", "Reject Rate", "Single-Class Cov.", "Mean Set Size"
     ]
     metrics_table(headers = threshold_headers, table_data = threshold_table_data, eval_dir = eval_dir, table_name = "Threshold Metrics Table")
 
