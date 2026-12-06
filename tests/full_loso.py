@@ -189,46 +189,34 @@ def compute_mce_fixed(probs, labels, n_bins = 10):
 
     return float(np.max(errors)) if len(errors) > 0 else 0.0
 
-def compute_split_conformal(probs, labels, alpha = 0.1, calib_frac = 0.2, random_state = 50):
+def compute_split_conformal(probs, labels, calib_probs, calib_labels, alpha = 0.1, random_state = 50):
     np.random.seed(random_state)
-    n_samples = len(labels)
 
-    indices = np.random.permutation(n_samples)
-    n_calib = int(n_samples * calib_frac)
+    test_probs = np.asarray(probs)
+    test_labels = np.asarray(labels)
+    calib_probs = np.asarray(calib_probs)
+    calib_labels = np.asarray(calib_labels)
 
-    if n_calib == 0:
-        return np.nan, np.nan
+    n = len(calib_probs)
+    if n == 0 or len(test_labels) == 0:
+        return np.nan, np.nan, np.nan
 
-    calib_idx = indices[:n_calib]
-    test_idx = indices[n_calib:]
-
-    calib_probs, calib_labels = probs[calib_idx], labels[calib_idx]
-    test_probs, test_labels = probs[test_idx], labels[test_idx]
-
-    # Score = 1 - probability of the true class
     calib_true_probs = np.where(calib_labels == 1, calib_probs, 1 - calib_probs)
     calib_scores = 1 - calib_true_probs
 
-    n = len(calib_scores)
-    q_level = np.ceil((n + 1) * (1 - alpha)) / n
-    q_level = min(q_level, 1.0)
+    q_level = min(np.ceil((n + 1) * (1.0 - alpha)) / n, 1.0)
+    q_hat = np.quantile(calib_scores, q_level, method = "higher")
 
-    q_hat = np.quantile(calib_scores, q_level, method = 'higher')
-
-    in_set_1 = (1.0 - test_probs) <= q_hat
     in_set_0 = test_probs <= q_hat
+    in_set_1 = (1.0 - test_probs) <= q_hat
 
     covered = np.where(test_labels == 1, in_set_1, in_set_0)
-    empirical_coverage = np.mean(covered)
-    avg_set_size = np.mean(in_set_1.astype(int) + in_set_0.astype(int))
+    empirical_coverage = float(np.mean(covered))
+    avg_set_size = float(np.mean(in_set_0.astype(int) + in_set_1.astype(int)))
 
-    # Report coverage of single-class predictions
     mask = in_set_0 ^ in_set_1
-    if np.any(mask):
-        single_class_cov = float(np.mean(covered[mask]))
-    else:
-        single_class_cov = np.nan
-
+    single_class_cov = float(np.mean(covered[mask])) if np.any(mask) else np.nan
+    
     return empirical_coverage, avg_set_size, single_class_cov
 
 def plot_risk_coverage(pooled_results, eval_dir, title="Risk-Coverage Curve", colors=None):
@@ -757,6 +745,11 @@ def main():
                 reject_rate = float(1.0 - accept_rate)
                 acc_above = float(np.mean(labels[accepted] == preds[accepted])) if np.sum(accepted) > 0 else np.nan
 
+                print("Collecting calibration data...")
+                calib_probs, calib_labels, _ = collect_probs_and_labels(model, epochs_train, y_train)
+
+                emp_coverage, avg_set_size, single_set_coverage = compute_split_conformal(probs, labels, calib_probs, calib_labels, 0.1)
+
                 subject_metrics[name].append({
                     "accuracy": acc,
                     "mean_conf": m_conf,
@@ -768,7 +761,10 @@ def main():
                     "acc_above": acc_above,
                     "auroc": auroc,
                     "unscaled_ece": unscaled_ece,
-                    "unscaled_mce": unscaled_mce
+                    "unscaled_mce": unscaled_mce,
+                    "emp_coverage": emp_coverage,
+                    "avg_set_size": avg_set_size,
+                    "single_set_coverage": single_set_coverage
                 })
 
         # Save the results to Full LOSO data
@@ -880,9 +876,10 @@ def main():
         avg_auroc = np.mean([m["auroc"] for m in metrics_list if not np.isnan(m["auroc"])]) if any([not np.isnan(m["auroc"]) for m in metrics_list]) else None
         avg_unscaled_ece, std_unscaled_ece = mean_and_std("unscaled_ece")
         avg_unscaled_mce, std_unscaled_mce = mean_and_std("unscaled_mce")
-        
+        avg_emp_cov, std_emp_cov = mean_and_std("emp_coverage")
+        avg_set_size, std_set_size = mean_and_std("avg_set_size")
+        avg_single_cov, std_single_cov = mean_and_std("single_set_coverage")
         avg_acc_above, std_acc_above = mean_and_std("acc_above")
-        emp_cov, avg_size, single_cov = compute_split_conformal(all_probs, all_labels, alpha=conformal_alpha)
 
         def create_metric_string(avg, std):
             met_str = ""
@@ -906,9 +903,9 @@ def main():
         print(f"Accuracy Above Threshold: {create_metric_string(avg_acc_above, std_acc_above)}")
         print(f"Acceptance Rate: {create_metric_string(avg_accept, std_accept)}")
         print(f"Reject Rate: {create_metric_string(avg_reject, std_reject)}")
-        print(f"Empirical Coverage: {emp_cov:.4f}" if emp_cov is not None else "N/A")
-        print(f"Average Set Size: {avg_size:.4f}" if avg_size is not None else "N/A")
-        print(f"Single-Class Coverage: {single_cov:.4f}" if single_cov is not None else "N/A")
+        print(f"Empirical Coverage: {create_metric_string(avg_emp_cov, std_emp_cov)}")
+        print(f"Average Set Size: {create_metric_string(avg_set_size, std_set_size)}")
+        print(f"Single-Class Coverage: {create_metric_string(avg_single_cov, std_single_cov)}")
         print(f"Unscaled ECE: {create_metric_string(avg_unscaled_ece, std_unscaled_ece)}")
         print(f"Unscaled MCE: {create_metric_string(avg_unscaled_mce, std_unscaled_mce)}")
         print()
@@ -924,9 +921,9 @@ def main():
             rf"{create_metric_string(avg_acc_above, std_acc_above)}",
             rf"{create_metric_string(avg_accept, std_accept)}", # Acceptance rate is threshold coverage
             rf"{create_metric_string(avg_reject, std_reject)}", # Reject rate is lost coverage from threshold
-            f"{emp_cov:.4f}" if emp_cov is not None else "N/A",
-            f"{single_cov:.4f}" if single_cov is not None else "N/A",
-            f"{avg_size:.4f}" if avg_size is not None else "N/A",
+            rf"{create_metric_string(avg_emp_cov, std_emp_cov)}",
+            rf"{create_metric_string(avg_single_cov, std_single_cov)}",
+            rf"{create_metric_string(avg_set_size, std_set_size)}",
             rf"{create_metric_string(avg_unscaled_ece, std_unscaled_ece)}",
             rf"{create_metric_string(avg_unscaled_mce, std_unscaled_mce)}"
         ]
@@ -949,8 +946,8 @@ def main():
             rf"{create_metric_string(avg_acc_above, std_acc_above)}",
             rf"{create_metric_string(avg_accept, std_accept)}",
             rf"{create_metric_string(avg_reject, std_reject)}",
-            f"{single_cov:.4f}" if single_cov is not None else "N/A",
-            f"{avg_size:.4f}" if avg_size is not None else "N/A",
+            rf"{create_metric_string(avg_single_cov, std_single_cov)}",
+            rf"{create_metric_string(avg_set_size, std_set_size)}",
         ]
         threshold_table_data.append(threshold_row)
 
