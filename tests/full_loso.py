@@ -24,31 +24,39 @@ from models.biot import BIOT_Model
 from models.axon import AXON_Model
 
 figures = []
+subject_cache = {}
+DATASET = BNCI2014_001()
+PARADIGM = MotorImagery(
+    n_classes = 2,
+    events = ["left_hand", "right_hand"],
+    fmin = 8,
+    fmax = 30,
+)
+MONTAGE = mne.channels.make_standard_montage("standard_1020")
 
 def build_epochs_for_subject(subject_id):
-    dataset = BNCI2014_001()
-    paradigm = MotorImagery(
-        n_classes = 2,
-        events = ["left_hand", "right_hand"],
-        fmin = 8,
-        fmax = 30,
-    )
-    X, y, meta = paradigm.get_data(dataset, subjects = [subject_id])
-    classes, y_int = np.unique(y, return_inverse = True)
+    cache_idx = subject_id - 1
+    if cache_idx in subject_cache:
+        return subject_cache[cache_idx]
+
+    X, y, meta = PARADIGM.get_data(DATASET, subjects = [subject_id])
+    classes, y_int = np.unique(y, return_inverse=True)
     n_channels = X.shape[1]
 
-    montage = mne.channels.make_standard_montage("standard_1020")
-    channel_names = montage.ch_names[:n_channels]
+    channel_names = MONTAGE.ch_names[:n_channels]
+    info = mne.create_info(ch_names=channel_names, sfreq=250, ch_types="eeg")
+    info.set_montage(MONTAGE)
 
-    info = mne.create_info(ch_names = channel_names, sfreq = 250, ch_types = "eeg")
-    info.set_montage(montage)
-    
     epochs = mne.EpochsArray(X, info, verbose=False)
     print(f"Subject {subject_id} distribution:")
     left_count = np.sum(y_int == 0)
     right_count = np.sum(y_int == 1)
     print(f"    - Left Hand (0): {left_count}")
     print(f"    - Right Hand (1): {right_count}")
+
+    # Add subject to cache
+    subject_cache[cache_idx] = (epochs, y_int)
+
     return epochs, y_int
 
 def collect_probs_and_labels(model, epochs_test, y_test):
