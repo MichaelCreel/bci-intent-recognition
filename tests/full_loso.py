@@ -54,8 +54,10 @@ def build_epochs_for_subject(subject_id):
 def collect_probs_and_labels(model, epochs_test, y_test):
     probs, labels = [], []
     unscaled_probs = []
+    all_data = epochs_test.get_data()
     for i in range(len(epochs_test)):
-        epoch_data = epochs_test.get_data()[i]
+        print(f"\r    - Epoch {i}/{len(epochs_test)}", end="")
+        epoch_data = all_data[i]
         prob_right, unscaled_prob_right = model.predict_proba(epoch_data, return_unscaled=True)
         probs.append(prob_right)
         unscaled_probs.append(unscaled_prob_right)
