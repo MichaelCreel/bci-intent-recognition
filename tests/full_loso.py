@@ -714,7 +714,7 @@ def main():
                     ("BIOT (Pre-Trained, RS)", biot_pretrained_model),
                     ("AXON", axon_model)
                 ]:
-                print(f"Evaluating model {name}...")
+                print(f"\nEvaluating model {name}...")
 
                 probs, labels, unscaled_probs = collect_probs_and_labels(model, epochs_test, y_test)
                 
@@ -724,7 +724,7 @@ def main():
 
                 confidences = np.maximum(probs, 1 - probs)
 
-                print(f"    Collected {len(probs)} predictions.\n    Collecting metrics...")
+                print(f"\n    Collected {len(probs)} predictions.\n    Collecting metrics...")
 
                 # Compute subject-level evaluation metrics
                 preds = (probs > 0.5).astype(int)
@@ -745,7 +745,7 @@ def main():
                 reject_rate = float(1.0 - accept_rate)
                 acc_above = float(np.mean(labels[accepted] == preds[accepted])) if np.sum(accepted) > 0 else np.nan
 
-                print("Collecting calibration data...")
+                print("    Collecting calibration data...")
                 calib_probs, calib_labels, _ = collect_probs_and_labels(model, epochs_train, y_train)
 
                 emp_coverage, avg_set_size, single_set_coverage = compute_split_conformal(probs, labels, calib_probs, calib_labels, 0.1)
@@ -873,7 +873,7 @@ def main():
         avg_mce, std_mce = mean_and_std("mce")
         avg_accept, std_accept = mean_and_std("accept_rate")
         avg_reject, std_reject = mean_and_std("reject_rate")
-        avg_auroc = np.mean([m["auroc"] for m in metrics_list if not np.isnan(m["auroc"])]) if any([not np.isnan(m["auroc"]) for m in metrics_list]) else None
+        avg_auroc, std_auroc = mean_and_std("auroc")
         avg_unscaled_ece, std_unscaled_ece = mean_and_std("unscaled_ece")
         avg_unscaled_mce, std_unscaled_mce = mean_and_std("unscaled_mce")
         avg_emp_cov, std_emp_cov = mean_and_std("emp_coverage")
@@ -899,7 +899,7 @@ def main():
         print(f"Std Confidence: {create_metric_string(avg_s_conf, std_s_conf)}")
         print(f"Expected Calibration Error (ECE): {create_metric_string(avg_ece, std_ece)}")
         print(f"Maximum Calibration Error (MCE): {create_metric_string(avg_mce, std_mce)}")
-        print(f"AUROC: {avg_auroc:.4f}" if avg_auroc is not None else "N/A")
+        print(f"AUROC: {create_metric_string(avg_auroc, std_auroc)}")
         print(f"Accuracy Above Threshold: {create_metric_string(avg_acc_above, std_acc_above)}")
         print(f"Acceptance Rate: {create_metric_string(avg_accept, std_accept)}")
         print(f"Reject Rate: {create_metric_string(avg_reject, std_reject)}")
@@ -917,7 +917,7 @@ def main():
             rf"{create_metric_string(avg_s_conf, std_s_conf)}",
             rf"{create_metric_string(avg_ece, std_ece)}",
             rf"{create_metric_string(avg_mce, std_mce)}",
-            f"{avg_auroc:.4f}" if avg_auroc is not None else "N/A",
+            rf"{create_metric_string(avg_auroc, std_auroc)}",
             rf"{create_metric_string(avg_acc_above, std_acc_above)}",
             rf"{create_metric_string(avg_accept, std_accept)}", # Acceptance rate is threshold coverage
             rf"{create_metric_string(avg_reject, std_reject)}", # Reject rate is lost coverage from threshold
@@ -937,7 +937,7 @@ def main():
             rf"{create_metric_string(avg_unscaled_ece, std_unscaled_ece)}",
             rf"{create_metric_string(avg_ece, std_ece)}",
             rf"{create_metric_string(avg_mce, std_mce)}",
-            f"{avg_auroc:.4f}" if avg_auroc is not None else "N/A",
+            rf"{create_metric_string(avg_auroc, std_auroc)}",
         ]
         main_table_data.append(main_row)
 
@@ -946,6 +946,7 @@ def main():
             rf"{create_metric_string(avg_acc_above, std_acc_above)}",
             rf"{create_metric_string(avg_accept, std_accept)}",
             rf"{create_metric_string(avg_reject, std_reject)}",
+            rf"{create_metric_string(avg_emp_cov, std_emp_cov)}",
             rf"{create_metric_string(avg_single_cov, std_single_cov)}",
             rf"{create_metric_string(avg_set_size, std_set_size)}",
         ]
@@ -960,13 +961,13 @@ def main():
 
     # Table of main values
     main_headers = [
-        "Model", "Mean Accuracy", "Mean Conf.", "St. Dev. Conf.", "Unscaled ECE", "ECE", "MCE", "AUROC"
+        "Model", "Mean Acc.", "Mean Conf.", "St. Dev. Conf.", "No Temp ECE", "ECE", "MCE", "AUROC"
     ]
     metrics_table(headers = main_headers, table_data = main_table_data, eval_dir = eval_dir, table_name = "Main Metrics Table")
 
     # Table of threshold values
     threshold_headers = [
-        "Model", "Acc. Abv. Thres.", "Threshold Coverage", "Reject Rate", "Single-Class Cov.", "Mean Set Size"
+        "Model", "Acc. Abv. Threshold", "Threshold Coverage", "Reject Rate", "Empirical Coverage", "1-Class Cov.", "Mean Set Size"
     ]
     metrics_table(headers = threshold_headers, table_data = threshold_table_data, eval_dir = eval_dir, table_name = "Threshold Metrics Table")
 
