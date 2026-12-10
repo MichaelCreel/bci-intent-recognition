@@ -216,8 +216,9 @@ def compute_split_conformal(probs, labels, calib_probs, calib_labels, alpha = 0.
 
     mask = in_set_0 ^ in_set_1
     singleton_accuracy = float(np.mean(covered[mask])) if np.any(mask) else np.nan
+    singleton_rate = float(np.sum(mask) / len(mask)) if len(mask) > 0 else np.nan
     
-    return empirical_coverage, avg_set_size, singleton_accuracy
+    return empirical_coverage, avg_set_size, singleton_accuracy, singleton_rate
 
 def plot_risk_coverage(pooled_results, eval_dir, title="Risk-Coverage Curve", colors=None):
     plt.figure(figsize=(7, 5))
@@ -748,7 +749,7 @@ def main():
                 print("    Collecting calibration data...")
                 calib_probs, calib_labels, _ = collect_probs_and_labels(model, epochs_train, y_train)
 
-                emp_coverage, avg_set_size, singleton_accuracy = compute_split_conformal(probs, labels, calib_probs, calib_labels, 0.1)
+                emp_coverage, avg_set_size, singleton_accuracy, singleton_rate = compute_split_conformal(probs, labels, calib_probs, calib_labels, 0.1)
 
                 subject_metrics[name].append({
                     "accuracy": acc,
@@ -764,7 +765,9 @@ def main():
                     "unscaled_mce": unscaled_mce,
                     "emp_coverage": emp_coverage,
                     "avg_set_size": avg_set_size,
-                    "singleton_accuracy": singleton_accuracy
+                    "singleton_accuracy": singleton_accuracy,
+                    "singleton_rate": singleton_rate
+                    
                 })
 
         # Save the results to Full LOSO data
@@ -878,7 +881,8 @@ def main():
         avg_unscaled_mce, std_unscaled_mce = mean_and_std("unscaled_mce")
         avg_emp_cov, std_emp_cov = mean_and_std("emp_coverage")
         avg_set_size, std_set_size = mean_and_std("avg_set_size")
-        avg_single_cov, std_single_cov = mean_and_std("single_set_coverage")
+        avg_singleton_acc, std_singleton_acc = mean_and_std("singleton_accuracy")
+        avg_singleton_rate, std_singleton_rate = mean_and_std("singleton_rate")
         avg_acc_above, std_acc_above = mean_and_std("acc_above")
 
         def create_metric_string(avg, std):
@@ -905,7 +909,8 @@ def main():
         print(f"Reject Rate: {create_metric_string(avg_reject, std_reject)}")
         print(f"Empirical Coverage: {create_metric_string(avg_emp_cov, std_emp_cov)}")
         print(f"Average Set Size: {create_metric_string(avg_set_size, std_set_size)}")
-        print(f"Single-Class Coverage: {create_metric_string(avg_single_cov, std_single_cov)}")
+        print(f"Singleton Accuracy: {create_metric_string(avg_singleton_acc, std_singleton_acc)}")
+        print(f"Singleton Rate: {create_metric_string(avg_singleton_rate, std_singleton_rate)}")
         print(f"Unscaled ECE: {create_metric_string(avg_unscaled_ece, std_unscaled_ece)}")
         print(f"Unscaled MCE: {create_metric_string(avg_unscaled_mce, std_unscaled_mce)}")
         print()
@@ -922,7 +927,8 @@ def main():
             rf"{create_metric_string(avg_accept, std_accept)}", # Acceptance rate is threshold coverage
             rf"{create_metric_string(avg_reject, std_reject)}", # Reject rate is lost coverage from threshold
             rf"{create_metric_string(avg_emp_cov, std_emp_cov)}",
-            rf"{create_metric_string(avg_single_cov, std_single_cov)}",
+            rf"{create_metric_string(avg_singleton_acc, std_singleton_acc)}",
+            rf"{create_metric_string(avg_singleton_rate, std_singleton_rate)}",
             rf"{create_metric_string(avg_set_size, std_set_size)}",
             rf"{create_metric_string(avg_unscaled_ece, std_unscaled_ece)}",
             rf"{create_metric_string(avg_unscaled_mce, std_unscaled_mce)}"
@@ -947,14 +953,15 @@ def main():
             rf"{create_metric_string(avg_accept, std_accept)}",
             rf"{create_metric_string(avg_reject, std_reject)}",
             rf"{create_metric_string(avg_emp_cov, std_emp_cov)}",
-            rf"{create_metric_string(avg_single_cov, std_single_cov)}",
+            rf"{create_metric_string(avg_singleton_acc, std_singleton_acc)}",
+            rf"{create_metric_string(avg_singleton_rate, std_singleton_rate)}",
             rf"{create_metric_string(avg_set_size, std_set_size)}",
         ]
         threshold_table_data.append(threshold_row)
 
     headers = [
         "Model", "Accuracy", "Mean Conf.", "Std. Conf.", "ECE", "MCE", "AUROC",
-        f"Acc. Abv. {threshold:.2f}", "Thres. Cov.", "Reject Rate", "Empirical Cov.", "Singleton Accuracy", "Set Size",
+        f"Acc. Abv. {threshold:.2f}", "Thres. Cov.", "Reject Rate", "Empirical Cov.", "Singleton Accuracy", "Singleton Rate", "Set Size",
         "Unscaled ECE", "Unscaled MCE"
     ]
     metrics_table(headers = headers, table_data = table_data, eval_dir = eval_dir)
@@ -967,21 +974,40 @@ def main():
 
     # Table of threshold values
     threshold_headers = [
-        "Model", "Acc. Abv. Threshold", "Threshold Coverage", "Reject Rate", "Empirical Coverage", "Singleton Accuracy", "Mean Set Size"
+        "Model", "Acc. Ab. Thres", "Thres. Cov.", "Reject Rate", "Epiric. Cov.", "Singlet. Acc.", "Singlet Rate", "Mean Set Size"
     ]
     metrics_table(headers = threshold_headers, table_data = threshold_table_data, eval_dir = eval_dir, table_name = "Threshold Metrics Table")
 
     # Save table values
     with open(os.path.join(data_save_folder, "table_values.tsv"), "w") as f:
+        f.write("TAB-SEPARATED TABLE VALUES\n\n")
+        # Tab-separated main metric table
         f.write("\t".join(main_headers) + "\n")
         for row in main_table_data:
             f.write("\t".join(str(item) for item in row) + "\n")
 
         f.write("\n")
 
+        # Tab-separated threshold metric table
         f.write("\t".join(threshold_headers) + "\n")
         for row in threshold_table_data:
             f.write("\t".join(str(item) for item in row) + "\n")
+
+        f.write("\n")
+
+        f.write("LATEX TABLE VALUES\n\n")
+        # LaTeX formatted main metric tabular
+        f.write("\\hline\n")
+        f.write(" & ".join(main_headers) + " \\\\\n\\hline\n")
+        for row in main_table_data:
+            f.write(" & ".join(str(item) for item in row) + " \\\\\n\\hline\n")
+        f.write("\n")
+
+        # LaTeX formatted threshold metric tabular
+        f.write("\\hline\n")
+        f.write(" & ".join(threshold_headers) + " \\\\\n\\hline\n")
+        for row in threshold_table_data:
+            f.write(" & ".join(str(item) for item in row) + " \\\\\n\\hline\n")
 
     figures_path = os.path.join(eval_dir, "generated_figs.txt")
     with open(figures_path, "w") as f:
