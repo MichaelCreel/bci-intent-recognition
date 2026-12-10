@@ -215,9 +215,9 @@ def compute_split_conformal(probs, labels, calib_probs, calib_labels, alpha = 0.
     avg_set_size = float(np.mean(in_set_0.astype(int) + in_set_1.astype(int)))
 
     mask = in_set_0 ^ in_set_1
-    single_class_cov = float(np.mean(covered[mask])) if np.any(mask) else np.nan
+    singleton_accuracy = float(np.mean(covered[mask])) if np.any(mask) else np.nan
     
-    return empirical_coverage, avg_set_size, single_class_cov
+    return empirical_coverage, avg_set_size, singleton_accuracy
 
 def plot_risk_coverage(pooled_results, eval_dir, title="Risk-Coverage Curve", colors=None):
     plt.figure(figsize=(7, 5))
@@ -748,7 +748,7 @@ def main():
                 print("    Collecting calibration data...")
                 calib_probs, calib_labels, _ = collect_probs_and_labels(model, epochs_train, y_train)
 
-                emp_coverage, avg_set_size, single_set_coverage = compute_split_conformal(probs, labels, calib_probs, calib_labels, 0.1)
+                emp_coverage, avg_set_size, singleton_accuracy = compute_split_conformal(probs, labels, calib_probs, calib_labels, 0.1)
 
                 subject_metrics[name].append({
                     "accuracy": acc,
@@ -764,7 +764,7 @@ def main():
                     "unscaled_mce": unscaled_mce,
                     "emp_coverage": emp_coverage,
                     "avg_set_size": avg_set_size,
-                    "single_set_coverage": single_set_coverage
+                    "singleton_accuracy": singleton_accuracy
                 })
 
         # Save the results to Full LOSO data
@@ -954,7 +954,7 @@ def main():
 
     headers = [
         "Model", "Accuracy", "Mean Conf.", "Std. Conf.", "ECE", "MCE", "AUROC",
-        f"Acc. Abv. {threshold:.2f}", "Thres. Cov.", "Reject Rate", "Empirical Cov.", "Single-Class Cov.", "Set Size",
+        f"Acc. Abv. {threshold:.2f}", "Thres. Cov.", "Reject Rate", "Empirical Cov.", "Singleton Accuracy", "Set Size",
         "Unscaled ECE", "Unscaled MCE"
     ]
     metrics_table(headers = headers, table_data = table_data, eval_dir = eval_dir)
@@ -967,7 +967,7 @@ def main():
 
     # Table of threshold values
     threshold_headers = [
-        "Model", "Acc. Abv. Threshold", "Threshold Coverage", "Reject Rate", "Empirical Coverage", "1-Class Cov.", "Mean Set Size"
+        "Model", "Acc. Abv. Threshold", "Threshold Coverage", "Reject Rate", "Empirical Coverage", "Singleton Accuracy", "Mean Set Size"
     ]
     metrics_table(headers = threshold_headers, table_data = threshold_table_data, eval_dir = eval_dir, table_name = "Threshold Metrics Table")
 
