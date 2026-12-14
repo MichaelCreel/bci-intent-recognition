@@ -110,6 +110,7 @@ class EEGNet_Model(nn.Module):
 
         # Train model
         for epoch in range(n_epochs):
+            print(f"\r    Epoch {epoch}/{n_epochs}", end="")
             self.model.train()
             train_loss = 0.0
             for xb, yb in train_loader:
@@ -180,6 +181,8 @@ class EEGNet_Model(nn.Module):
                 best_state = copy.deepcopy(self.model.state_dict())
                 best_epoch = epoch + 1
 
+        print()
+        
         # Load best model state
         if best_state is not None:
             self.model.load_state_dict(best_state)
