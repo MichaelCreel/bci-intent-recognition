@@ -21,7 +21,10 @@ class AXON_Model(nn.Module):
     # - n_times: the number of time points in the data (n_times / frequency = duration of input tensor in seconds)
     # - n_classes: number of output classes
     # - frequency: sampling frequency of the data
-    # - version: load a "pretrained" or "None" model
+    # - version: load a "pretrained", "pretrained-finetuned", or "None" model
+    #   - "pretrained": load the pretrained model and train only the classification head
+    #   - "pretrained-finetuned": load the pretrained model and fine-tune all layers
+    #   - "None": initialize the model from scratch
     # - best_eval: how the best state of the model is decided during training; "loss", "accuracy", "auroc", "ece"
     # - resample: whether to resample training and input data to the proper frequency for BIOT
     # - display_resample: whether to display a plot of the first channel before and after resampling
@@ -39,7 +42,7 @@ class AXON_Model(nn.Module):
 
         # Save original data information
         self.orig_freq = frequency
-        if version == "pretrained":
+        if version == "pretrained" or version == "pretrained-finetuned":
             self.target_freq = 200
             self.target_n_times = 800
         elif resample:
@@ -59,8 +62,9 @@ class AXON_Model(nn.Module):
         info.set_montage('standard_1020')
 
         self.pretrained = False
-        if version == "pretrained":
+        if version == "pretrained" or version == "pretrained-finetuned":
             self.pretrained = True
+            self.finetuned = (version == "pretrained-finetuned")
             self.model = AXON.from_pretrained(
                 "MannasAI/axon-eeg",
                 chs_info = info['chs'],
@@ -170,10 +174,20 @@ class AXON_Model(nn.Module):
         # Resample training data
         X = np.array([self._resample_epoch(x) for x in X])
 
-        if self.pretrained:
-            for _name, param in self.model.named_parameters():
-                if "final_layer" not in _name:
-                    param.requires_grad = False
+        pretrained_layers = []
+        head_layers = []
+
+        for _name, param in self.model.named_parameters():
+            if self.pretrained and not self.finetuned:
+                param.requires_grad = "final_layer" in _name
+            else:
+                param.requires_grad = True
+
+            if param.requires_grad:
+                if "final_layer" in _name:
+                    head_layers.append(param)
+                else:
+                    pretrained_layers.append(param)
 
         if self.print_layers:
             for _name, param in self.model.named_parameters():
@@ -198,8 +212,15 @@ class AXON_Model(nn.Module):
         train_loader = DataLoader(train_data, batch_size=batch_size, shuffle=True)
         val_loader = DataLoader(val_data, batch_size=batch_size)
 
-        optimized_parameters = [p for p in self.model.parameters() if p.requires_grad]
-        optimizer = torch.optim.Adam(optimized_parameters, lr=lr)
+        # Train pretrained layers at lr * 0.10 
+        param_groups = []
+        if pretrained_layers:
+            lr_pretrained = lr * 0.10 if self.finetuned else lr
+            param_groups.append({"params": pretrained_layers, "lr": lr_pretrained})
+        if head_layers:
+            param_groups.append({"params": head_layers, "lr": lr})
+
+        optimizer = torch.optim.Adam(param_groups)
         criterion = nn.CrossEntropyLoss()
 
         if self.best_eval in ["loss", "ece"]:
@@ -219,6 +240,7 @@ class AXON_Model(nn.Module):
         best_epoch = 0
 
         for epoch in range(n_epochs):
+            print(f"\r    Epoch {epoch}/{n_epochs}", end="")
             self.model.train()
             train_loss = 0.0
             for xb, yb in train_loader:
@@ -286,6 +308,8 @@ class AXON_Model(nn.Module):
                 best_score = current_score
                 best_state = copy.deepcopy(self.model.state_dict())
                 best_epoch = epoch + 1
+
+        print()
 
         if best_state is not None:
             self.model.load_state_dict(best_state)
@@ -386,7 +410,7 @@ class AXON_Model(nn.Module):
             "n_times": self.model.n_times,
             "n_classes": self.model.n_outputs,
             "frequency": getattr(self, "orig_freq", 250),
-            "version": "pretrained" if self.pretrained else "None",
+            "version": "pretrained-finetuned" if self.finetuned else ("pretrained" if self.pretrained else "None"),
             "best_eval": self.best_eval,
             "resample": self.resample,
             "display_resample": self.display_resample,
