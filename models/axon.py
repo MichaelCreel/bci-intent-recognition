@@ -62,6 +62,7 @@ class AXON_Model(nn.Module):
         info.set_montage('standard_1020')
 
         self.pretrained = False
+        self.finetuned = False
         if version == "pretrained" or version == "pretrained-finetuned":
             self.pretrained = True
             self.finetuned = (version == "pretrained-finetuned")

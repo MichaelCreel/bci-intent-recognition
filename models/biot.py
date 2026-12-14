@@ -67,6 +67,7 @@ class BIOT_Model(nn.Module):
             self.target_freq = 200
 
         self.pretrained = False
+        self.finetuned = False
         if version == "pretrained" or version == "pretrained-finetuned":
             self.pretrained = True
             self.finetuned = (version == "pretrained-finetuned")
