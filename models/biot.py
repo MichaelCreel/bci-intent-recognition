@@ -229,7 +229,7 @@ class BIOT_Model(nn.Module):
             param_groups.append({"params": pretrained_layers, "lr": lr_pretrained})
         if head_layers:
             param_groups.append({"params": head_layers, "lr": lr})
-        optimizer = torch.optim.Adam(param_groups)
+        optimizer = torch.optim.Adam(param_groups, weight_decay = 1e-4)
         criterion = nn.CrossEntropyLoss()
 
         if self.best_eval in ["loss", "ece"]:
