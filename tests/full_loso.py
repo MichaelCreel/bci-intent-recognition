@@ -221,38 +221,48 @@ def compute_split_conformal(probs, labels, calib_probs, calib_labels, alpha = 0.
     return empirical_coverage, avg_set_size, singleton_accuracy, singleton_rate
 
 def plot_risk_coverage(pooled_results, eval_dir, title="Risk-Coverage Curve", colors=None):
-    plt.figure(figsize=(7, 5))
+    with plt.rc_context({
+        "font.family": "serif",
+        "font.serif": ["Times New Roman"],
+        "font.size": 8,
+        "text.color": "black",
+        "axes.labelcolor": "black",
+        "xtick.color": "black",
+        "ytick.color": "black",
+        "axes.edgecolor": "black"
+    }):
+        plt.figure(figsize=(6, 5))
 
-    for idx, (name, data) in enumerate(pooled_results.items()):
-        probs = np.array(data["probs"])
-        labels = np.array(data["labels"])
+        for idx, (name, data) in enumerate(pooled_results.items()):
+            probs = np.array(data["probs"])
+            labels = np.array(data["labels"])
 
-        confidences = np.maximum(probs, 1 - probs)
-        preds = (probs > 0.5).astype(int)
-        errors = (preds != labels).astype(int)
+            confidences = np.maximum(probs, 1 - probs)
+            preds = (probs > 0.5).astype(int)
+            errors = (preds != labels).astype(int)
 
-        sort_idx = np.argsort(confidences)[::-1]
-        errors_sorted = errors[sort_idx]
+            sort_idx = np.argsort(confidences)[::-1]
+            errors_sorted = errors[sort_idx]
 
-        coverages = []
-        risks = []
-        n_samples = len(labels)
+            coverages = []
+            risks = []
+            n_samples = len(labels)
 
-        for i in range(1, n_samples + 1):
-            coverages.append(i / n_samples)
-            risks.append(np.mean(errors_sorted[:i]))
-        color = colors[idx % len(colors)] if colors is not None else "gray"
-        plt.plot(coverages, risks, label = name, linewidth = 2, color=color)
-    plt.xlabel("Coverage (Fraction of Accepted Predictions)")
-    plt.ylabel("Risk (Error Rate)")
-    plt.title(title)
-    plt.legend()
-    plt.grid(True, linestyle="--", alpha = 0.7)
-    title_safe = title.replace(" ", "_")
-    file_name = f"{title_safe}.png"
-    plt.savefig(os.path.join(eval_dir, file_name))
-    figures.append(file_name)
-    plt.close()
+            for i in range(1, n_samples + 1):
+                coverages.append(i / n_samples)
+                risks.append(np.mean(errors_sorted[:i]))
+            color = colors[idx % len(colors)] if colors is not None else "gray"
+            plt.plot(coverages, risks, label = name, linewidth = 2, color=color)
+        plt.xlabel("Coverage (Fraction of Accepted Predictions)")
+        plt.ylabel("Risk (Error Rate)")
+        plt.title(title)
+        plt.legend()
+        plt.grid(True, linestyle="--", alpha = 0.7)
+        title_safe = title.replace(" ", "_")
+        file_name = f"{title_safe}.png"
+        plt.savefig(os.path.join(eval_dir, file_name))
+        figures.append(file_name)
+        plt.close()
 
 def symmetric_accuracy_diagram(probs, labels, eval_dir, n_bins = 10, title = "Symmetric Accuracy", color = "gray"):
     bins = np.linspace(0.0, 1.0, n_bins + 1)
@@ -335,44 +345,54 @@ def confidence_calibration_diagram(probs, labels, eval_dir, n_bins = 10, title =
 
 # Plots each models' confidence calibration diagrams on one figure using equal-count binning
 def combined_confidence_calibration_diagram(probs_list, labels_list, models_list, colors_list, eval_dir, n_bins = 10, title = "Combined Confidence Calibration", bin_q_list = None):
-    plt.figure(figsize=(7, 5))
-    plt.plot([0.5, 1.0], [0.5, 1.0], color = "gray", label = "Perfect Calibration")
+    with plt.rc_context({
+        "font.family": "serif",
+        "font.serif": ["Times New Roman"],
+        "font.size": 8,
+        "text.color": "black",
+        "axes.labelcolor": "black",
+        "xtick.color": "black",
+        "ytick.color": "black",
+        "axes.edgecolor": "black"
+    }):
+        plt.figure(figsize=(6, 5))
+        plt.plot([0.5, 1.0], [0.5, 1.0], color = "gray", label = "Perfect Calibration")
 
-    for probs, labels, model, color in zip(probs_list, labels_list, models_list, colors_list):
-        confidences = np.maximum(probs, 1 - probs)
-        preds = (probs > 0.5).astype(int)
+        for probs, labels, model, color in zip(probs_list, labels_list, models_list, colors_list):
+            confidences = np.maximum(probs, 1 - probs)
+            preds = (probs > 0.5).astype(int)
 
-        # Create equal-count bins
-        sorted_indices = np.argsort(confidences)
-        bin_size = len(sorted_indices) // n_bins
-        bin_confs = []
-        bin_accs = []
-        bin_counts = []
+            # Create equal-count bins
+            sorted_indices = np.argsort(confidences)
+            bin_size = len(sorted_indices) // n_bins
+            bin_confs = []
+            bin_accs = []
+            bin_counts = []
 
-        for i in range(n_bins):
-            start = i * bin_size
-            end = start + bin_size if i < n_bins - 1 else len(sorted_indices)
-            idx = sorted_indices[start:end]
-            bin_confs.append(np.mean(confidences[idx]))
-            bin_accs.append(np.mean(labels[idx] == preds[idx]))
-            bin_counts.append(len(idx))
+            for i in range(n_bins):
+                start = i * bin_size
+                end = start + bin_size if i < n_bins - 1 else len(sorted_indices)
+                idx = sorted_indices[start:end]
+                bin_confs.append(np.mean(confidences[idx]))
+                bin_accs.append(np.mean(labels[idx] == preds[idx]))
+                bin_counts.append(len(idx))
 
-        if bin_q_list is not None:
-            bin_q_list.append(bin_counts)
+            if bin_q_list is not None:
+                bin_q_list.append(bin_counts)
 
-        plt.plot(bin_confs, bin_accs, marker = "o", label = model, color = color, lw = 2)
+            plt.plot(bin_confs, bin_accs, marker = "o", label = model, color = color, lw = 2)
 
-    plt.xlabel("Confidence Max")
-    plt.ylabel("Accuracy")
-    plt.title(title)
-    plt.legend()
-    plt.grid(True)
+        plt.xlabel("Confidence Max")
+        plt.ylabel("Accuracy")
+        plt.title(title)
+        plt.legend()
+        plt.grid(True)
 
-    title_safe = title.replace(" ", "_")
-    file_name = f"{title_safe}.png"
-    plt.savefig(os.path.join(eval_dir, file_name), bbox_inches="tight")
-    figures.append(file_name)
-    plt.close()
+        title_safe = title.replace(" ", "_")
+        file_name = f"{title_safe}.png"
+        plt.savefig(os.path.join(eval_dir, file_name), bbox_inches="tight")
+        figures.append(file_name)
+        plt.close()
 
 # Plots each models' confidence calibration diagrams on one figure using a set bin size
 def combined_confidence_calibration_diagram_fixed(probs_list, labels_list, models_list, colors_list, eval_dir, n_bins = 10, title = "Fixed Confidence Calibration"):
